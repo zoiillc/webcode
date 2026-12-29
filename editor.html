@@ -6,6 +6,7 @@
 <title>WebCode — редактор кода</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
 <style>
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -15,23 +16,36 @@ body { background: #1e1e1e; color: #ccc; font: 13px/1.5 "Segoe UI", sans-serif; 
 button, select, input { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:hover { background: #ffffff18; }
 button:disabled { opacity: .4; cursor: default; }
-#app { display: flex; flex-direction: column; height: 100%; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; background: #323233; }
-header a { color: #fff; text-decoration: none; margin-right: 8px; }
-header button, header select { padding: 4px 8px; border-radius: 4px; }
+#app { display: flex; flex-direction: column; height: 100%; min-height: 420px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 5px 8px; background: #323233; }
+header a { color: #fff; text-decoration: none; margin-right: 8px; font-weight: 600; }
+header button, header select { padding: 5px 9px; border-radius: 5px; }
 select { background: #3c3c3c; }
 #run { margin-left: auto; color: #89d185; font-weight: bold; }
+#stop:not(:disabled) { background: #c72e2e; color: #fff; font-weight: bold; }
 .work { flex: 1; min-height: 0; display: flex; }
-aside { flex: 0 0 230px; display: flex; flex-direction: column; background: #252526; overflow: auto; }
-.title { display: flex; align-items: center; padding: 6px 8px 6px 16px; }
+aside { flex: 0 0 270px; display: flex; flex-direction: column; background: #252526; overflow: auto; border-right: 1px solid #333; }
+.title { display: flex; align-items: center; gap: 4px; padding: 7px 8px 7px 12px; position: sticky; top: 0; z-index: 2; background: #252526; }
 .title b { margin-right: auto; }
-aside button { padding: 3px 7px; border-radius: 4px; }
-ul { list-style: none; margin: 0; padding: 0; flex: 1; }
-li { display: flex; }
-li:hover { background: #2a2d2e; }
-li button:first-child { flex: 1; min-width: 0; text-align: left; padding-left: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-li:has(.on) { background: #37373d; color: #fff; }
-.bottom { padding: 8px; display: grid; gap: 4px; }
+aside button { padding: 4px 7px; border-radius: 4px; }
+#files { list-style: none; margin: 0; padding: 2px 0 8px; flex: 1; min-height: 90px; }
+.tree-row { display: block; min-width: 0; }
+.tree-line { display: flex; align-items: center; min-width: 0; min-height: 27px; padding-right: 4px; gap: 2px; }
+.tree-line:hover { background: #2a2d2e; }
+.tree-line.selected { background: #37373d; color: #fff; }
+.tree-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 3px 4px; }
+.tree-action { flex: 0 0 auto; padding: 2px 5px; opacity: .72; }
+.tree-line:hover .tree-action { opacity: 1; }
+.folder-row.drag-target > .tree-line { background: #17466a; outline: 1px solid #3794d0; }
+.tree-children { list-style: none; margin: 0; padding: 0 0 0 15px; }
+.tree-row.dragging { opacity: .45; }
+#rootDrop { margin: 6px 8px 4px; padding: 11px 8px; border: 1px dashed #4b9bd1; border-radius: 7px; background: #202f3b; color: #c9e8ff; text-align: center; font-size: 12px; font-weight: 600; }
+#rootDrop.drag-active { background: #17466a; outline: 2px solid #3794d0; color: #fff; }
+#dropHint { margin: 4px 8px 8px; padding: 10px 8px; border: 1px dashed #626b78; border-radius: 7px; color: #aeb8c5; text-align: center; font-size: 12px; }
+#dropHint.drag-active, #files.drag-active { background: #153b55; outline: 1px dashed #4ba3df; }
+.bottom { padding: 8px; display: grid; gap: 5px; border-top: 1px solid #3b3b3b; }
+.bottom button { text-align: left; background: #30343c; padding: 7px 9px; }
+.bottom button:hover { background: #414958; }
 .center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .center.web { flex-direction: row; }
 .code, .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -40,8 +54,10 @@ li:has(.on) { background: #37373d; color: #fff; }
 .web .code { flex: 1; }
 .web .panel { border: 0; border-left: 1px solid #454545; }
 #tabs { display: flex; overflow-x: auto; background: #252526; min-height: 34px; }
-#tabs button { padding: 6px 14px; background: #2d2d2d; border-right: 1px solid #252526; white-space: nowrap; }
+.tab-pair { display: flex; flex: 0 0 auto; background: #2d2d2d; border-right: 1px solid #252526; }
+#tabs button { padding: 6px 10px; white-space: nowrap; }
 #tabs button.on { background: #1e1e1e; color: #fff; box-shadow: inset 0 1px #007acc; }
+#tabs .tab-close { padding: 5px 8px; color: #aaa; }
 #editor { flex: 1; min-height: 0; }
 .CodeMirror { height: 100%; font: 14px/20px Consolas, monospace; }
 .CodeMirror, .CodeMirror-gutters { background: #1e1e1e !important; }
@@ -49,48 +65,106 @@ li:has(.on) { background: #37373d; color: #fff; }
 #stdin { height: 48px; resize: none; background: #252526; color: inherit; border: 0; padding: 6px 12px; }
 iframe { flex: 1; border: 0; background: #fff; }
 pre { flex: 1; margin: 0; padding: 8px 12px; overflow: auto; white-space: pre-wrap; font-family: Consolas, monospace; }
-footer { background: #007acc; color: #fff; padding: 2px 10px; }
-dialog { background: #252526; color: #ccc; border: 1px solid #454545; border-radius: 6px; }
-dialog input { background: #3c3c3c; padding: 5px 8px; cursor: text; }
-dialog button { padding: 5px 10px; }
-@media (max-width: 700px) {
-  #app { height: auto; }
-  .work, .center.web { flex-direction: column; }
-  aside { flex: none; }
-  .code, .panel { flex: none; height: 60vh; }
-  .web .code { flex: none; }
-}
-</style>
-<style>dialog input, dialog select { display: block; width: 260px; margin-bottom: 10px; background: #3c3c3c; padding: 5px 8px; }</style>
-<style>
-#run:disabled { color: #777; opacity: 1; }
-#stop:not(:disabled) { background: #c72e2e; color: #fff; font-weight: bold; }
-</style>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
-<style>
+footer { background: #007acc; color: #fff; padding: 3px 10px; }
+dialog { background: #252526; color: #ccc; border: 1px solid #555; border-radius: 8px; min-width: 300px; }
+dialog::backdrop { background: #0009; }
+dialog input, dialog select { display: block; width: 100%; margin: 7px 0 12px; background: #3c3c3c; padding: 8px; cursor: text; border-radius: 4px; }
+dialog button { padding: 7px 12px; border-radius: 5px; background: #3c4656; margin-right: 5px; }
 .cm-s-material-darker span.cm-keyword { color: #569cd6; }
-.cm-s-material-darker span.cm-string { color: #ce9178; }
-.cm-s-material-darker span.cm-string-2 { color: #ce9178; }
+.cm-s-material-darker span.cm-string, .cm-s-material-darker span.cm-string-2 { color: #ce9178; }
 .cm-s-material-darker span.cm-number { color: #b5cea8; }
 .cm-s-material-darker span.cm-comment { color: #6a9955; }
-.cm-s-material-darker span.cm-def { color: #dcdcaa; }
-.cm-s-material-darker span.cm-variable { color: #9cdcfe; }
-.cm-s-material-darker span.cm-variable-2 { color: #9cdcfe; }
-.cm-s-material-darker span.cm-variable-3 { color: #4ec9b0; }
-.cm-s-material-darker span.cm-type { color: #4ec9b0; }
-.cm-s-material-darker span.cm-builtin { color: #dcdcaa; }
-.cm-s-material-darker span.cm-atom { color: #569cd6; }
-.cm-s-material-darker span.cm-tag { color: #569cd6; }
-.cm-s-material-darker span.cm-attribute { color: #9cdcfe; }
-.cm-s-material-darker span.cm-property { color: #9cdcfe; }
-.cm-s-material-darker span.cm-operator { color: #d4d4d4; }
+.cm-s-material-darker span.cm-def, .cm-s-material-darker span.cm-builtin { color: #dcdcaa; }
+.cm-s-material-darker span.cm-variable, .cm-s-material-darker span.cm-variable-2 { color: #9cdcfe; }
+.cm-s-material-darker span.cm-variable-3, .cm-s-material-darker span.cm-type { color: #4ec9b0; }
+.cm-s-material-darker span.cm-atom, .cm-s-material-darker span.cm-tag { color: #569cd6; }
+.cm-s-material-darker span.cm-attribute, .cm-s-material-darker span.cm-property { color: #9cdcfe; }
 .cm-s-material-darker span.cm-meta { color: #c586c0; }
-.cm-s-material-darker span.cm-qualifier { color: #d7ba7d; }
 .CodeMirror-matchingbracket { outline: 1px solid #888; }
 .CodeMirror-hints { z-index: 30; background: #252526; border-color: #454545; font-family: Consolas, monospace; }
 .CodeMirror-hint { color: #d4d4d4; padding: 2px 10px; }
-li.CodeMirror-hint-active { background: #04395e; color: #fff; }
 .CodeMirror-hints li { display: block; }
+@media (max-width: 760px) {
+  #app { height: 100%; }
+  .work, .center.web { flex-direction: column; }
+  aside { flex: 0 0 230px; max-height: 38vh; border-right: 0; border-bottom: 1px solid #333; }
+  .code, .panel { flex: 1; min-height: 240px; }
+  .web .code { flex: 1; }
+}
+</style>
+<style id="webcode-neutral-theme">
+/* Единая нейтральная тема WebCode: никаких ярко-синих панелей и кнопок. */
+:root { color-scheme: dark; }
+body { background: #1e1e1e; color: #cccccc; }
+header { background: #323233; border-bottom: 1px solid #454545; }
+header a { color: #eeeeee; }
+button, select, input, textarea { font-family: inherit; }
+button { color: #cccccc; border: 1px solid transparent; border-radius: 4px; transition: background .12s ease, border-color .12s ease; }
+button:hover:not(:disabled) { background: #3a3a3d; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 1px solid #888888; outline-offset: 1px;
+}
+button:disabled { opacity: .42; }
+header button, header select { padding: 5px 9px; }
+header button { background: #38383a; }
+header button:hover:not(:disabled) { background: #48484b; }
+header select, select { background: #3c3c3c; border: 1px solid #4a4a4a; border-radius: 4px; }
+#run { color: #a6d7a0; background: transparent; font-weight: 600; }
+#run:hover:not(:disabled) { background: #3b443b; }
+#stop:not(:disabled) { color: #eeeeee; background: #654040; border-color: #805252; }
+#stop:not(:disabled):hover { background: #754747; }
+aside { background: #252526; border-right: 1px solid #3b3b3b; }
+.title { background: #252526; }
+.title b { color: #dddddd; }
+aside button { background: transparent; }
+.tree-line:hover { background: #2d2d30; }
+.tree-line.selected { background: #37373d; color: #ffffff; }
+.tree-action { color: #bcbcbc; }
+.folder-row.drag-target > .tree-line { background: #38383b; outline: 1px solid #777777; }
+.tree-row.dragging { opacity: .42; }
+#rootDrop {
+  margin: 6px 8px 4px; padding: 10px 8px; border: 1px dashed #777777;
+  border-radius: 5px; background: #2b2b2d; color: #dddddd;
+  text-align: center; font-size: 12px; font-weight: 500;
+}
+#rootDrop.drag-active { background: #3b3b3e; outline: 1px solid #aaaaaa; color: #ffffff; }
+#dropHint {
+  margin: 4px 8px 8px; padding: 10px 8px; border: 1px dashed #555555;
+  border-radius: 5px; background: #222223; color: #999999;
+  text-align: center; font-size: 12px;
+}
+#dropHint.drag-active, #files.drag-active { background: #303033; outline: 1px dashed #888888; color: #dddddd; }
+.bottom { border-top: 1px solid #3b3b3b; background: #252526; }
+.bottom button { text-align: left; background: #303032; border: 1px solid #3d3d40; padding: 7px 9px; }
+.bottom button:hover:not(:disabled) { background: #3c3c3f; border-color: #56565a; }
+.center { background: #1e1e1e; }
+#tabs { background: #252526; border-bottom: 1px solid #373737; }
+.tab-pair { background: #2d2d2d; border-right: 1px solid #252526; }
+#tabs button.on { background: #1e1e1e; color: #ffffff; box-shadow: inset 0 1px #8a8a8a; }
+#tabs .tab-close { color: #aaaaaa; }
+#tabs .tab-close:hover { background: #3a3a3d; }
+.panel { border-color: #454545; }
+#status { background: #252526; border-bottom: 1px solid #3b3b3b; color: #bbbbbb; }
+#stdin { background: #252526; border-top: 1px solid #3b3b3b; }
+footer { background: #323233; color: #aaaaaa; border-top: 1px solid #454545; padding: 3px 10px; }
+dialog { background: #252526; color: #cccccc; border: 1px solid #555555; border-radius: 6px; }
+dialog input, dialog select { background: #3c3c3c; color: #eeeeee; border: 1px solid #555555; border-radius: 4px; }
+dialog button { background: #38383a; border: 1px solid #505054; color: #dddddd; }
+dialog button:hover { background: #48484b; }
+.CodeMirror, .CodeMirror-gutters { background: #1e1e1e !important; }
+.CodeMirror-gutters { border-right: 1px solid #333333; }
+.CodeMirror-linenumber { color: #858585; }
+.CodeMirror-cursor { border-left: 1px solid #cccccc; }
+.CodeMirror-selected { background: #37373d !important; }
+.CodeMirror-focused .CodeMirror-selected { background: #37373d !important; }
+.CodeMirror-matchingbracket { outline: 1px solid #999999; color: #ffffff !important; }
+.CodeMirror-hints { background: #252526; border: 1px solid #555555; }
+.CodeMirror-hint { color: #d4d4d4; }
+li.CodeMirror-hint-active { background: #3a3a3d; color: #ffffff; }
+@media (max-width: 760px) {
+  header { gap: 4px; }
+  #run { margin-left: 0; }
+}
 </style>
 </head>
 <body>
@@ -104,17 +178,20 @@ li.CodeMirror-hint-active { background: #04395e; color: #fff; }
     <button id="stop" disabled>■ Остановить</button>
   </header>
   <div class="work">
-    <aside>
+    <aside id="explorer">
       <div class="title"><b>Проводник</b>
         <button id="newFile" title="Создать файл">+ Файл</button>
-        <button id="upload" title="Загрузить с ПК">⤒ Загрузить</button>
+        <button id="newFolder" title="Создать папку">+ Папка</button>
       </div>
-      <ul id="files"></ul>
+      <ul id="files" aria-label="Файлы проекта"></ul>
+      <div id="rootDrop" hidden role="status">↥ Корень проекта — перетащи сюда, чтобы переместить из папки</div>
+      <div id="dropHint">Перетащи сюда файлы, папки или ZIP-архив проекта</div>
       <div class="bottom">
-        <button id="download">Сохранить файл на ПК</button>
-        <button id="export">Сохранить проект на ПК</button>
+        <button id="uploadFile">↑ Загрузить файл</button>
+        <input id="uploadPicker" type="file" multiple hidden>
+        <button id="download">↓ Скачать текущий файл</button>
+        <button id="export">↓ Скачать проект ZIP</button>
       </div>
-      <input type="file" id="picker" multiple hidden>
     </aside>
     <div class="center">
       <div class="code">
@@ -155,26 +232,77 @@ li.CodeMirror-hint-active { background: #04395e; color: #fff; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
-const ext = n => n.split('.').pop().toLowerCase();
-// расширение: [язык на wandbox, подсветка]
-const types = { html: [null, 'htmlmixed'], css: [null, 'css'], js: ['JavaScript', 'javascript'], py: ['Python', 'python'],
-  java: ['Java', 'text/x-java'], c: ['C', 'text/x-csrc'], cpp: ['C++', 'text/x-c++src'], go: ['Go', 'go'], rs: ['Rust', 'rust'], php: ['PHP', 'application/x-httpd-php'], rb: ['Ruby', 'ruby'] };
+const ext = name => String(name || '').split('.').pop().toLowerCase();
+const types = {
+  html: [null, 'htmlmixed'], css: [null, 'css'], js: ['JavaScript', 'javascript'], py: ['Python', 'python'],
+  java: ['Java', 'text/x-java'], c: ['C', 'text/x-csrc'], cpp: ['C++', 'text/x-c++src'], go: ['Go', 'go'],
+  rs: ['Rust', 'rust'], php: ['PHP', 'application/x-httpd-php'], rb: ['Ruby', 'ruby']
+};
 
-let db, canSave = true, compilers;
-try { db = JSON.parse(localStorage.getItem('webcode:projects')); } catch { canSave = false; }
+let db, canSave = true, compilers, switching = false, running = null;
+try { db = JSON.parse(localStorage.getItem('webcode:projects') || 'null'); }
+catch { canSave = false; }
 db ||= { active: 0, list: [] };
+if (!Array.isArray(db.list)) db = { active: 0, list: [] };
+function normalizeProject(p) {
+  p.files = p.files && typeof p.files === 'object' && !Array.isArray(p.files) ? p.files : {};
+  p.folders = Array.isArray(p.folders) ? p.folders : [];
+  p.tabs = Array.isArray(p.tabs) ? p.tabs : [];
+  for (const key of Object.keys(p.files)) {
+    const safe = cleanPath(key);
+    if (!safe || typeof p.files[key] !== 'string') { delete p.files[key]; continue; }
+    if (safe !== key) { p.files[safe] = p.files[key]; delete p.files[key]; }
+    addParentFolders(p, safe);
+  }
+  p.folders = [...new Set(p.folders.map(cleanPath).filter(Boolean))];
+  for (const folder of [...p.folders]) addParentFolders(p, folder + '/_folder_marker');
+  p.open = p.open && Object.hasOwn(p.files, p.open) ? p.open : (Object.keys(p.files)[0] || '');
+  p.name = String(p.name || 'Мой проект');
+  return p;
+}
+db.list = db.list.filter(p => p && typeof p === 'object').map(normalizeProject);
+db.active = Math.max(0, Math.min(Number(db.active) || 0, Math.max(0, db.list.length - 1)));
 const project = () => db.list[db.active];
+function cleanPath(value) {
+  if (typeof value !== 'string') return '';
+  const raw = value.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '');
+  if (!raw) return '';
+  const parts = raw.split('/');
+  if (parts.some(part => !part || part === '.' || part === '..' || /[<>:"|?*\x00-\x1f]/.test(part))) return '';
+  return parts.join('/');
+}
+function addParentFolders(p, path) {
+  const parts = path.split('/');
+  parts.pop();
+  let current = '';
+  for (const part of parts) {
+    current = current ? current + '/' + part : part;
+    if (!p.folders.includes(current)) p.folders.push(current);
+  }
+}
 function ensureProject() {
-  if (!project()) db.active = db.list.push({ name: 'Мой проект', open: '', files: {} }) - 1;
+  if (!project()) db.active = db.list.push({ name: 'Мой проект', open: '', files: {}, folders: [], tabs: [] }) - 1;
+  normalizeProject(project());
   return project();
 }
+function persist() {
+  try {
+    if (!canSave) throw new Error('localStorage недоступен');
+    localStorage.setItem('webcode:projects', JSON.stringify(db));
+    $('name').textContent = (project()?.open || 'Нет файлов') + ' — сохранено';
+  } catch (error) {
+    $('name').textContent = (project()?.open || 'Нет файлов') + ' — не сохраняется: скачайте ZIP';
+  }
+}
 
-const cm = CodeMirror($('editor'), { lineNumbers: true, indentUnit: 4, theme: 'material-darker',
-  matchBrackets: true, autoCloseBrackets: true, extraKeys: { 'Ctrl-Space': () => suggest() } });
-
-// ---------- подсказки ----------
+const cm = CodeMirror($('editor'), {
+  lineNumbers: true, indentUnit: 4, theme: 'material-darker', matchBrackets: true,
+  autoCloseBrackets: true, extraKeys: { 'Ctrl-Space': () => suggest() }
+});
 const words = {
   html: 'div span button input label form table script style link meta head body title section header footer nav main class href src type value placeholder onclick',
   css: 'color background margin padding border display flex grid width height font-size font-family text-align position absolute relative center none block',
@@ -193,286 +321,595 @@ function suggest() {
   if (!name) return;
   cm.showHint({ completeSingle: false, hint: () => {
     const cur = cm.getCursor();
-    const start = cm.getLine(cur.line).slice(0, cur.ch).match(/[\p{L}\p{N}_-]*$/u)[0];
+    const before = cm.getLine(cur.line).slice(0, cur.ch);
+    const match = before.match(/[\p{L}\p{N}_-]*$/u);
+    const start = match ? match[0] : '';
     const all = new Set([...(words[ext(name)] || '').split(' '), ...(cm.getValue().match(/[\p{L}_][\p{L}\p{N}_-]{2,}/gu) || [])]);
     const list = [...all].filter(w => w && w !== start && w.toLowerCase().startsWith(start.toLowerCase())).slice(0, 12);
     return { list, from: CodeMirror.Pos(cur.line, cur.ch - start.length), to: cur };
-  } });
+  }});
 }
 cm.on('inputRead', (_, change) => {
-  if (!cm.state.completionActive && /[\p{L}_]$/u.test(change.text[0])) suggest();
+  if (!cm.state.completionActive && change.text?.[0] && /[\p{L}_]$/u.test(change.text[0])) suggest();
 });
 
-function persist() {
-  try {
-    if (!canSave) throw 0;
-    localStorage.setItem('webcode:projects', JSON.stringify(db));
-    $('name').textContent = (project()?.open || 'Нет файлов') + ' — сохранено';
-  } catch { $('name').textContent = (project()?.open || 'Нет файлов') + ' — не сохраняется, скачайте проект'; }
-}
-
 const isWeb = () => {
-  const e = ext(project()?.open || '');
-  return e === 'html' || e === 'css' || (e === 'js' && Object.keys(project().files).some(f => ext(f) === 'html'));
+  const p = project();
+  if (!p || !p.open) return false;
+  const e = ext(p.open);
+  return e === 'html' || e === 'css' || (e === 'js' && Object.keys(p.files).some(f => ext(f) === 'html'));
 };
-
+function resolveRelative(fromFile, reference) {
+  const cleanRef = reference.split(/[?#]/)[0].replace(/^\.\//, '');
+  if (!cleanRef || /^(?:[a-z]+:)?\/\//i.test(cleanRef) || cleanRef.startsWith('data:') || cleanRef.startsWith('#')) return '';
+  const base = fromFile.includes('/') ? fromFile.slice(0, fromFile.lastIndexOf('/') + 1) : '';
+  const parts = (base + cleanRef).split('/');
+  const out = [];
+  for (const part of parts) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop(); else out.push(part);
+  }
+  return out.join('/');
+}
 function preview() {
-  const files = project().files;
-  const page = ext(project().open) === 'html' ? project().open : Object.keys(files).find(f => ext(f) === 'html');
-  const get = (tag, path, wrap) => Object.hasOwn(files, path) ? wrap(files[path]) : tag;
-  $('preview').srcdoc = (files[page] ?? 'Создайте файл index.html')
-    .replace(/<link[^>]*href="([^"]+)"[^>]*>/g, (t, p) => get(t, p, x => '<style>' + x + '</style>'))
-    .replace(/<script[^>]*src="([^"]+)"[^>]*><\/script>/g, (t, p) => get(t, p, x => '<script>' + x + '<\/script>'));
+  const p = project();
+  if (!p) return;
+  const files = p.files;
+  const page = ext(p.open) === 'html' ? p.open : Object.keys(files).find(f => ext(f) === 'html');
+  if (!page || !files[page]) { $('preview').srcdoc = '<p style="font:14px sans-serif;padding:16px">Создайте файл index.html</p>'; return; }
+  let html = files[page];
+  html = html.replace(/<link\b([^>]*?)href=["']([^"']+)["']([^>]*)>/gi, (tag, before, ref, after) => {
+    const path = resolveRelative(page, ref);
+    return path && Object.hasOwn(files, path) ? '<style>' + files[path] + '</style>' : tag;
+  });
+  html = html.replace(/<script\b([^>]*?)src=["']([^"']+)["']([^>]*)><\/script\s*>/gi, (tag, before, ref, after) => {
+    const path = resolveRelative(page, ref);
+    return path && Object.hasOwn(files, path) ? '<script>' + files[path].replace(/<\/script/gi, '<\\/script') + '<\/script>' : tag;
+  });
+  $('preview').srcdoc = html;
 }
 
-let switching;
-function show() {
-  const p = project() || { files: {} };
-  if (!Object.hasOwn(p.files, p.open)) p.open = Object.keys(p.files)[0];
-  $('projects').replaceChildren(...db.list.map((x, i) => new Option(x.name, i)));
-  if (!db.list.length) $('projects').add(new Option('Нет проектов'));
-  else $('projects').value = db.active;
-  $('files').replaceChildren(...Object.keys(p.files).sort().map(name => {
-    const li = document.createElement('li');
-    const add = (text, title, action) => {
-      const b = li.appendChild(document.createElement('button'));
-      b.textContent = text; b.title = title; b.onclick = action;
-      return b;
-    };
-    add(name, name, () => { p.open = name; show(); }).className = name === p.open ? 'on' : '';
-    add('✎', 'Переименовать', async () => {
-      const next = await askFile('Новое имя', name);
-      if (!next) return;
-      p.files[next] = p.files[name];
-      delete p.files[name];
-      p.open = next;
-      show();
-    });
-    add('✕', 'Удалить', async () => {
-      if (!await ask('Удалить ' + name + '?')) return;
-      delete p.files[name];
-      show();
-    });
-    return li;
-  }));
-  p.tabs = (p.tabs || []).filter(f => Object.hasOwn(p.files, f));
+const closedFolders = new Set();
+function makeButton(text, title, action, className = 'tree-action') {
+  const button = document.createElement('button');
+  button.type = 'button'; button.textContent = text; button.title = title; button.className = className;
+  button.addEventListener('click', event => { event.stopPropagation(); action(); });
+  return button;
+}
+function currentFolders(p) {
+  const all = new Set(p.folders);
+  for (const path of Object.keys(p.files)) {
+    const parts = path.split('/'); parts.pop();
+    let value = '';
+    for (const part of parts) { value = value ? value + '/' + part : part; all.add(value); }
+  }
+  return [...all].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+function renderTree(p) {
+  const root = { dirs: new Map(), files: [] };
+  function dirAt(path) {
+    let node = root;
+    for (const part of path.split('/').filter(Boolean)) {
+      if (!node.dirs.has(part)) node.dirs.set(part, { dirs: new Map(), files: [] });
+      node = node.dirs.get(part);
+    }
+    return node;
+  }
+  for (const folder of currentFolders(p)) dirAt(folder);
+  for (const path of Object.keys(p.files).sort((a, b) => a.localeCompare(b, 'ru'))) {
+    const parts = path.split('/'); const filename = parts.pop();
+    dirAt(parts.join('/')).files.push({ name: filename, path });
+  }
+  function renderNode(node, parentPath = '') {
+    const fragment = document.createDocumentFragment();
+    for (const [name, child] of [...node.dirs.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ru'))) {
+      const path = parentPath ? parentPath + '/' + name : name;
+      const li = document.createElement('li'); li.className = 'tree-row folder-row'; li.dataset.folderPath = path;
+      li.draggable = true;
+      const line = document.createElement('div'); line.className = 'tree-line';
+      const main = makeButton((closedFolders.has(path) ? '▸ ' : '▾ ') + '📁 ' + name, path, () => {
+        if (closedFolders.has(path)) closedFolders.delete(path); else closedFolders.add(path);
+        show();
+      }, 'tree-main');
+      line.append(main);
+      line.append(makeButton('✎', 'Переименовать папку', () => renameFolder(path)));
+      line.append(makeButton('×', 'Удалить папку', () => deleteFolder(path)));
+      li.append(line);
+      if (!closedFolders.has(path)) {
+        const nested = document.createElement('ul'); nested.className = 'tree-children';
+        nested.append(renderNode(child, path)); li.append(nested);
+      }
+      fragment.append(li);
+    }
+    for (const file of node.files) {
+      const li = document.createElement('li'); li.className = 'tree-row file-row'; li.dataset.filePath = file.path; li.draggable = true;
+      const line = document.createElement('div'); line.className = 'tree-line' + (file.path === p.open ? ' selected' : '');
+      const main = makeButton('📄 ' + file.name, file.path, () => openFile(file.path), 'tree-main');
+      line.append(main);
+      line.append(makeButton('↗', 'Переместить файл', () => moveFileDialog(file.path)));
+      line.append(makeButton('✎', 'Переименовать файл', () => renameFile(file.path)));
+      line.append(makeButton('×', 'Удалить файл', () => deleteFile(file.path)));
+      li.append(line); fragment.append(li);
+    }
+    return fragment;
+  }
+  $('files').replaceChildren(renderNode(root));
+}
+function renderTabs(p) {
+  p.tabs = p.tabs.filter(path => Object.hasOwn(p.files, path));
   if (p.open && !p.tabs.includes(p.open)) p.tabs.push(p.open);
-  $('tabs').replaceChildren(...p.tabs.flatMap(f => {
-    const tab = document.createElement('button'), close = document.createElement('button');
-    tab.textContent = f;
-    tab.onclick = () => { p.open = f; show(); };
-    close.textContent = '×';
-    close.title = 'Закрыть ' + f;
+  const frag = document.createDocumentFragment();
+  for (const path of p.tabs) {
+    const pair = document.createElement('div'); pair.className = 'tab-pair';
+    const tab = document.createElement('button'); tab.textContent = path; tab.className = path === p.open ? 'on' : '';
+    tab.title = path; tab.onclick = () => openFile(path);
+    const close = document.createElement('button'); close.textContent = '×'; close.className = 'tab-close'; close.title = 'Закрыть вкладку';
     close.onclick = () => {
-      if (p.tabs.length === 1) return;
-      p.tabs = p.tabs.filter(x => x !== f);
-      if (p.open === f) p.open = p.tabs[0];
+      p.tabs = p.tabs.filter(item => item !== path);
+      if (p.open === path) p.open = p.tabs[p.tabs.length - 1] || Object.keys(p.files)[0] || '';
       show();
     };
-    if (f === p.open) tab.className = close.className = 'on';
-    return [tab, close];
-  }));
+    pair.append(tab, close); frag.append(pair);
+  }
+  $('tabs').replaceChildren(frag);
+}
+function show() {
+  const p = project();
+  $('projects').replaceChildren(...db.list.map((item, index) => new Option(item.name, index)));
+  if (!db.list.length) $('projects').add(new Option('Нет проектов', ''));
+  else $('projects').value = String(db.active);
+  if (!p) {
+    $('files').replaceChildren(); $('tabs').replaceChildren();
+    switching = true; cm.setValue(''); cm.setOption('readOnly', 'nocursor'); switching = false;
+    $('run').disabled = $('download').disabled = $('export').disabled = $('delProject').disabled = true;
+    $('preview').hidden = true; $('output').hidden = false; $('stdin').hidden = false;
+    $('output').textContent = 'Создайте новый проект.'; $('status').textContent = 'Результат';
+    document.querySelector('.center').classList.remove('web');
+    persist(); return;
+  }
+  normalizeProject(p);
+  renderTree(p); renderTabs(p);
   document.querySelector('.center').classList.toggle('web', isWeb());
   switching = true;
-  cm.setOption('mode', types[ext(p.open || '')]?.[1] ?? null);
+  cm.setOption('mode', types[ext(p.open)]?.[1] ?? null);
   cm.setValue(p.files[p.open] ?? '');
   cm.setOption('readOnly', p.open ? false : 'nocursor');
-  cm.clearHistory();
-  switching = false;
+  cm.clearHistory(); switching = false;
   $('preview').hidden = !isWeb();
   $('output').hidden = $('stdin').hidden = isWeb();
-  $('output').textContent = '';
   $('status').textContent = 'Результат';
   stop();
+  $('output').textContent = p.open ? '' : 'Пока пусто. Нажмите «+ Файл» или перетащите файл в проводник.';
   $('run').disabled = $('download').disabled = !p.open;
-  $('export').disabled = $('delProject').disabled = !project();
-  if (!p.open) $('output').textContent = 'Пока пусто. Нажмите «+ Файл» или «Новый проект».';
+  $('export').disabled = $('delProject').disabled = false;
   persist();
+}
+function openFile(path) {
+  const p = project(); if (!p || !Object.hasOwn(p.files, path)) return;
+  p.open = path; if (!p.tabs.includes(path)) p.tabs.push(path); show(); cm.focus();
 }
 cm.on('change', () => {
   if (switching) return;
-  project().files[project().open] = cm.getValue();
-  persist();
+  const p = project(); if (!p || !p.open) return;
+  p.files[p.open] = cm.getValue(); persist();
 });
 
 const hello = {
-  'HTML': ['index.html', '<h1>Привет, мир!</h1>\n'],
-  'Python': ['main.py', 'print("Привет, мир!")\n'],
-  'Java': ['Main.java', 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Привет, мир!");\n    }\n}\n'],
-  'JavaScript': ['script.js', 'console.log("Привет, мир!");\n'],
-  'C': ['main.c', '#include <stdio.h>\n\nint main(void) {\n    printf("Привет, мир!\\n");\n}\n'],
-  'C++': ['main.cpp', '#include <iostream>\n\nint main() {\n    std::cout << "Привет, мир!" << std::endl;\n}\n'],
-  'Go': ['main.go', 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Привет, мир!")\n}\n'],
-  'Rust': ['main.rs', 'fn main() {\n    println!("Привет, мир!");\n}\n'],
-  'PHP': ['main.php', '<?php\necho "Привет, мир!";\n'],
-  'Ruby': ['main.rb', 'puts "Привет, мир!"\n']
+  HTML: ['index.html', '<!doctype html>\n<html lang="ru">\n<head><meta charset="UTF-8"><title>Мой сайт</title></head>\n<body><h1>Привет, мир!</h1></body>\n</html>\n'],
+  Python: ['main.py', 'print("Привет, мир!")\n'],
+  Java: ['Main.java', 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Привет, мир!");\n    }\n}\n'],
+  JavaScript: ['script.js', 'console.log("Привет, мир!");\n'],
+  C: ['main.c', '#include <stdio.h>\n\nint main(void) {\n    printf("Привет, мир!\\n");\n    return 0;\n}\n'],
+  'C++': ['main.cpp', '#include <iostream>\n\nint main() {\n    std::cout << "Привет, мир!" << std::endl;\n    return 0;\n}\n'],
+  Go: ['main.go', 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Привет, мир!")\n}\n'],
+  Rust: ['main.rs', 'fn main() {\n    println!("Привет, мир!");\n}\n'],
+  PHP: ['main.php', '<?php\necho "Привет, мир!";\n'],
+  Ruby: ['main.rb', 'puts "Привет, мир!"\n']
 };
-for (const lang in hello) $('askLang').add(new Option(lang));
-
+for (const language of Object.keys(hello)) $('askLang').add(new Option(language));
 function ask(title, { input = false, value = '', lang = false } = {}) {
   $('askTitle').textContent = title;
-  $('askInput').hidden = !input;
-  $('askInput').value = value;
-  $('askLang').hidden = !lang;
-  $('ask').returnValue = '';
+  $('askInput').hidden = !input; $('askInput').value = value;
+  $('askLang').hidden = !lang; $('ask').returnValue = '';
   $('ask').showModal();
-  return new Promise(done => {
-    $('ask').onclose = () => done($('ask').returnValue === 'ok' ? (input ? $('askInput').value.trim() : true) : '');
+  if (input) setTimeout(() => $('askInput').focus(), 0);
+  return new Promise(resolve => {
+    $('ask').onclose = () => resolve($('ask').returnValue === 'ok' ? (input ? $('askInput').value.trim() : true) : '');
   });
 }
 $('askOk').onclick = () => $('ask').close('ok');
 $('askNo').onclick = () => $('ask').close();
-$('askInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('ask').close('ok'); } };
-async function askFile(title, value) {
-  const name = await ask(title, { input: true, value });
-  if (!name || name === value) return '';
-  if (Object.hasOwn(project()?.files || {}, name) || name === '__proto__') { await ask('Такое имя занято.'); return ''; }
-  return name;
+$('askInput').onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); $('ask').close('ok'); } };
+async function askName(title, initial = '') {
+  const value = await ask(title, { input: true, value: initial });
+  if (!value) return '';
+  if (value.includes('/') || value.includes('\\') || !cleanPath(value)) { await ask('Укажи только одно имя без символов / и \\ .'); return ''; }
+  return value;
+}
+function uniqueFilePath(p, path) { return !Object.hasOwn(p.files, path); }
+function folderExists(p, path) { return currentFolders(p).includes(path); }
+$('newFile').onclick = async () => {
+  const p = ensureProject();
+  const pathRaw = await ask('Имя файла или путь, например src/main.py', { input: true, value: '' });
+  const path = cleanPath(pathRaw);
+  if (!path) return;
+  if (!uniqueFilePath(p, path) || folderExists(p, path)) { await ask('Файл или папка с таким именем уже существует.'); return; }
+  addParentFolders(p, path); p.files[path] = ''; p.open = path; p.tabs.push(path); show(); cm.focus();
+};
+$('newFolder').onclick = async () => {
+  const p = ensureProject();
+  const value = await ask('Название папки или путь, например src/assets', { input: true });
+  const path = cleanPath(value);
+  if (!path || Object.hasOwn(p.files, path) || folderExists(p, path)) { if (value) await ask('Некорректный путь или папка уже существует.'); return; }
+  p.folders.push(path); addParentFolders(p, path + '/_folder_marker'); show();
+};
+async function renameFile(path) {
+  const p = project(); const oldBase = path.split('/').pop();
+  const next = await askName('Новое имя файла', oldBase); if (!next) return;
+  const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+  const target = parent + next;
+  if (target === path) return;
+  if (!uniqueFilePath(p, target) || folderExists(p, target)) { await ask('Файл или папка с таким именем уже существует.'); return; }
+  p.files[target] = p.files[path]; delete p.files[path];
+  p.tabs = p.tabs.map(item => item === path ? target : item); if (p.open === path) p.open = target;
+  show();
+}
+async function renameFolder(path) {
+  const p = project(); const oldBase = path.split('/').pop();
+  const next = await askName('Новое имя папки', oldBase); if (!next) return;
+  const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+  const target = parent + next;
+  if (target === path) return;
+  if (currentFolders(p).some(folder => folder === target || folder.startsWith(target + '/')) || Object.keys(p.files).some(file => file === target || file.startsWith(target + '/'))) {
+    await ask('Папка с таким именем уже существует.'); return;
+  }
+  remapPrefix(p, path, target); show();
+}
+async function deleteFile(path) {
+  const p = project(); if (!await ask('Удалить файл ' + path + '?')) return;
+  delete p.files[path]; p.tabs = p.tabs.filter(item => item !== path);
+  if (p.open === path) p.open = p.tabs[p.tabs.length - 1] || Object.keys(p.files)[0] || '';
+  show();
+}
+async function deleteFolder(path) {
+  const p = project(); if (!await ask('Удалить папку «' + path + '» и всё её содержимое?')) return;
+  for (const file of Object.keys(p.files)) if (file.startsWith(path + '/')) delete p.files[file];
+  p.folders = p.folders.filter(folder => folder !== path && !folder.startsWith(path + '/'));
+  p.tabs = p.tabs.filter(item => Object.hasOwn(p.files, item));
+  if (!Object.hasOwn(p.files, p.open)) p.open = p.tabs[p.tabs.length - 1] || Object.keys(p.files)[0] || '';
+  for (const folder of [...closedFolders]) if (folder === path || folder.startsWith(path + '/')) closedFolders.delete(folder);
+  show();
+}
+function remapPrefix(p, oldPath, newPath) {
+  const replacement = {};
+  for (const [file, content] of Object.entries(p.files)) {
+    const next = file === oldPath ? newPath : file.startsWith(oldPath + '/') ? newPath + file.slice(oldPath.length) : file;
+    replacement[next] = content;
+  }
+  p.files = replacement;
+  p.folders = p.folders.map(folder => folder === oldPath ? newPath : folder.startsWith(oldPath + '/') ? newPath + folder.slice(oldPath.length) : folder);
+  p.tabs = p.tabs.map(file => file === oldPath ? newPath : file.startsWith(oldPath + '/') ? newPath + file.slice(oldPath.length) : file);
+  if (p.open === oldPath || p.open.startsWith(oldPath + '/')) p.open = newPath + p.open.slice(oldPath.length);
+}
+async function moveFileDialog(path) {
+  const p = project();
+  const dirs = ['(корень проекта)', ...currentFolders(p).filter(folder => !path.startsWith(folder + '/'))];
+  const dest = await ask('Переместить «' + path + '». Введи папку назначения (пусто — корень)', { input: true, value: '' });
+  if (dest === '') { moveFile(path, ''); return; }
+  const clean = cleanPath(dest);
+  if (!clean || !folderExists(p, clean)) { await ask('Такой папки нет. Сначала создай её.'); return; }
+  moveFile(path, clean);
+}
+function moveFile(path, folder) {
+  const p = project(); if (!p || !Object.hasOwn(p.files, path)) return;
+  const base = path.split('/').pop(); const target = folder ? folder + '/' + base : base;
+  if (target === path) return;
+  if (!uniqueFilePath(p, target) || folderExists(p, target)) { ask('В папке назначения уже есть такой файл.'); return; }
+  p.files[target] = p.files[path]; delete p.files[path];
+  p.tabs = p.tabs.map(item => item === path ? target : item); if (p.open === path) p.open = target;
+  addParentFolders(p, target); show();
+}
+function moveFolder(path, folder) {
+  const p = project(); if (!p) return;
+  if (folder === path || folder.startsWith(path + '/')) return;
+  const base = path.split('/').pop(); const target = folder ? folder + '/' + base : base;
+  if (target === path) return;
+  if (currentFolders(p).some(item => item === target || item.startsWith(target + '/')) || Object.keys(p.files).some(item => item === target || item.startsWith(target + '/'))) {
+    ask('В папке назначения уже существует папка с таким именем.'); return;
+  }
+  remapPrefix(p, path, target); addParentFolders(p, target + '/_folder_marker'); show();
 }
 
-$('newFile').onclick = async () => {
-  const name = await askFile('Имя файла, например main.py или Main.java');
-  if (!name) return;
-  ensureProject().files[name] = '';
-  project().open = name;
-  show();
-  cm.focus();
-};
 $('newProject').onclick = async () => {
-  const name = await ask('Название и язык проекта', { input: true, lang: true });
+  const name = await ask('Название проекта и стартовый язык', { input: true, lang: true });
   if (!name) return;
-  const [file, text] = hello[$('askLang').value];
-  db.active = db.list.push({ name, open: file, files: { [file]: text } }) - 1;
+  const [file, content] = hello[$('askLang').value];
+  db.active = db.list.push({ name, open: file, files: { [file]: content }, folders: [], tabs: [file] }) - 1;
   show();
 };
 $('delProject').onclick = async () => {
-  if (!await ask('Удалить проект «' + project().name + '»?')) return;
-  db.list.splice(db.active, 1);
-  db.active = 0;
-  show();
+  const p = project(); if (!p || !await ask('Удалить проект «' + p.name + '»?')) return;
+  db.list.splice(db.active, 1); db.active = Math.max(0, Math.min(db.active, db.list.length - 1)); show();
 };
-$('projects').onchange = () => { db.active = +$('projects').value; show(); };
+$('projects').onchange = () => { db.active = Number($('projects').value) || 0; show(); };
 
-$('upload').onclick = () => $('picker').click();
-$('picker').onchange = async () => {
-  for (const file of $('picker').files) {
-    const text = await file.text();
-    if (file.name.endsWith('.webcode.json')) {
-      try {
-        const { name, files } = JSON.parse(text);
-        const open = Object.keys(files)[0];
-        if (!open || Object.values(files).some(v => typeof v !== 'string')) throw 0;
-        db.active = db.list.push({ name: String(name), files, open }) - 1;
-      } catch { await ask('Не получилось открыть проект.'); }
-      continue;
-    }
-    if (Object.hasOwn(ensureProject().files, file.name) && !await ask('Заменить ' + file.name + '?')) continue;
-    project().files[file.name] = text;
-    project().open = file.name;
-  }
-  $('picker').value = '';
-  show();
-};
-
-function save(name, text) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text]));
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(a.href);
+// Загрузка файла через отдельную кнопку: файлы добавляются в папку открытого файла,
+// а если открыт файл из корня (или файлов ещё нет) — в корень проекта.
+function uploadTargetFolder() {
+  const open = project()?.open || '';
+  return open.includes('/') ? open.slice(0, open.lastIndexOf('/')) : '';
 }
-$('download').onclick = () => save(project().open, cm.getValue());
-$('export').onclick = () => save(project().name + '.webcode.json', JSON.stringify(project()));
+$('uploadFile').addEventListener('click', () => $('uploadPicker').click());
+$('uploadPicker').addEventListener('change', async () => {
+  const selected = Array.from($('uploadPicker').files || []);
+  if (!selected.length) return;
+  const targetFolder = uploadTargetFolder();
+  for (const file of selected) await importOneFile({ path: file.name, file }, targetFolder);
+  $('uploadPicker').value = '';
+  show();
+});
 
-let running = null;
+// Перетаскивание файлов внутри проводника. При начале перетаскивания
+// появляется отдельная зона «Корень проекта» внизу дерева.
+function clearDragStyles() {
+  document.querySelectorAll('.dragging,.drag-target').forEach(el => el.classList.remove('dragging', 'drag-target'));
+  $('rootDrop').classList.remove('drag-active');
+  $('rootDrop').hidden = true;
+  $('dropHint').classList.remove('drag-active');
+}
+function handleInternalDrop(event, targetFolder) {
+  const raw = event.dataTransfer.getData('text/plain');
+  if (raw.startsWith('webcode-file:')) {
+    moveFile(raw.slice('webcode-file:'.length), targetFolder);
+    return true;
+  }
+  if (raw.startsWith('webcode-folder:')) {
+    moveFolder(raw.slice('webcode-folder:'.length), targetFolder);
+    return true;
+  }
+  return false;
+}
+$('files').addEventListener('dragstart', event => {
+  const fileRow = event.target.closest('.file-row'); const folderRow = event.target.closest('.folder-row');
+  if (fileRow) {
+    event.dataTransfer.setData('text/plain', 'webcode-file:' + fileRow.dataset.filePath);
+    event.dataTransfer.effectAllowed = 'move'; fileRow.classList.add('dragging');
+  } else if (folderRow) {
+    event.dataTransfer.setData('text/plain', 'webcode-folder:' + folderRow.dataset.folderPath);
+    event.dataTransfer.effectAllowed = 'move'; folderRow.classList.add('dragging');
+  } else return;
+  $('rootDrop').hidden = false;
+});
+$('files').addEventListener('dragend', clearDragStyles);
+$('files').addEventListener('dragover', event => {
+  const types = Array.from(event.dataTransfer.types || []);
+  const internal = types.includes('text/plain');
+  const external = types.includes('Files');
+  if (!internal && !external) return;
+  event.preventDefault(); event.dataTransfer.dropEffect = internal ? 'move' : 'copy';
+  const row = event.target.closest('.folder-row');
+  document.querySelectorAll('.drag-target').forEach(el => { if (el !== row) el.classList.remove('drag-target'); });
+  if (row) row.classList.add('drag-target');
+  if (internal && !row) $('rootDrop').classList.add('drag-active');
+  else $('rootDrop').classList.remove('drag-active');
+  $('dropHint').classList.toggle('drag-active', external);
+});
+$('files').addEventListener('dragleave', event => {
+  if (! $('files').contains(event.relatedTarget)) {
+    document.querySelectorAll('.drag-target').forEach(el => el.classList.remove('drag-target'));
+    $('dropHint').classList.remove('drag-active');
+  }
+});
+$('files').addEventListener('drop', async event => {
+  event.preventDefault(); event.stopPropagation();
+  const targetFolder = event.target.closest('.folder-row')?.dataset.folderPath || '';
+  const handled = handleInternalDrop(event, targetFolder);
+  clearDragStyles();
+  if (handled) return;
+  if (event.dataTransfer.files?.length || event.dataTransfer.items?.length) await importDroppedItems(event.dataTransfer, targetFolder);
+});
+$('rootDrop').addEventListener('dragover', event => {
+  if (!Array.from(event.dataTransfer.types || []).includes('text/plain')) return;
+  event.preventDefault(); event.stopPropagation();
+  event.dataTransfer.dropEffect = 'move';
+  $('rootDrop').classList.add('drag-active');
+});
+$('rootDrop').addEventListener('dragleave', event => {
+  if (!$('rootDrop').contains(event.relatedTarget)) $('rootDrop').classList.remove('drag-active');
+});
+$('rootDrop').addEventListener('drop', event => {
+  event.preventDefault(); event.stopPropagation();
+  const handled = handleInternalDrop(event, '');
+  clearDragStyles();
+  if (!handled && (event.dataTransfer.files?.length || event.dataTransfer.items?.length)) importDroppedItems(event.dataTransfer, '');
+});
+$('explorer').addEventListener('dragover', event => {
+  if (Array.from(event.dataTransfer.types || []).includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }
+});
+$('explorer').addEventListener('drop', async event => {
+  if (event.target.closest('#files')) return;
+  if (Array.from(event.dataTransfer.types || []).includes('Files')) {
+    event.preventDefault(); await importDroppedItems(event.dataTransfer, '');
+  }
+});
+window.addEventListener('dragover', event => { if (Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault(); });
+window.addEventListener('drop', event => { if (Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault(); });
+async function readEntry(entry, prefix = '') {
+  const path = cleanPath(prefix ? prefix + '/' + entry.name : entry.name);
+  if (!path) return [];
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    return [{ path, file }];
+  }
+  if (entry.isDirectory) {
+    const result = [{ path, directory: true }];
+    const reader = entry.createReader();
+    while (true) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) break;
+      for (const child of batch) result.push(...await readEntry(child, path));
+    }
+    return result;
+  }
+  return [];
+}
+async function importDroppedItems(dataTransfer, targetFolder = '') {
+  const entries = [];
+  const items = Array.from(dataTransfer.items || []);
+  if (items.length) {
+    for (const item of items) {
+      const entry = item.webkitGetAsEntry?.();
+      if (entry) entries.push(...await readEntry(entry));
+      else { const file = item.getAsFile?.(); if (file) entries.push({ path: file.name, file }); }
+    }
+  } else {
+    for (const file of Array.from(dataTransfer.files || [])) entries.push({ path: file.name, file });
+  }
+  const zipFiles = entries.filter(item => item.file && /\.zip$/i.test(item.path));
+  if (zipFiles.length) {
+    for (const item of zipFiles) await importZipFile(item.file);
+    for (const item of entries) if (!zipFiles.includes(item) && item.file) await importOneFile(item, targetFolder);
+  } else {
+    for (const item of entries) {
+      if (item.directory) {
+        const p = ensureProject(); const path = targetFolder ? targetFolder + '/' + item.path : item.path;
+        if (cleanPath(path)) { p.folders.push(cleanPath(path)); addParentFolders(p, path + '/_folder_marker'); }
+      } else if (item.file) await importOneFile(item, targetFolder);
+    }
+    show();
+  }
+}
+async function importOneFile(item, targetFolder = '') {
+  const p = ensureProject();
+  const relative = cleanPath(item.path); if (!relative) return;
+  const path = cleanPath(targetFolder ? targetFolder + '/' + relative : relative); if (!path) return;
+  // Если имя файла уже занято, добавляем суффикс, чтобы ничего не затереть.
+  let target = path;
+  if (Object.hasOwn(p.files, target) || folderExists(p, target)) {
+    const dot = target.lastIndexOf('.'); const stem = dot > target.lastIndexOf('/') ? target.slice(0, dot) : target;
+    const suffix = dot > target.lastIndexOf('/') ? target.slice(dot) : '';
+    let index = 1; while (Object.hasOwn(p.files, `${stem} (${index})${suffix}`)) index++;
+    target = `${stem} (${index})${suffix}`;
+  }
+  try { p.files[target] = await item.file.text(); p.open = target; if (!p.tabs.includes(target)) p.tabs.push(target); addParentFolders(p, target); }
+  catch (error) { console.error(error); await ask('Не удалось прочитать файл: ' + item.file.name); }
+}
+async function importZipFile(file) {
+  if (!window.JSZip) { await ask('ZIP-модуль не загрузился. Проверь подключение к интернету и обнови страницу.'); return; }
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const files = {}; const folders = []; let metadata = null;
+    const entries = Object.values(zip.files);
+    for (const entry of entries) {
+      const path = cleanPath(entry.name);
+      if (!path) continue;
+      if (entry.dir) { folders.push(path); continue; }
+      if (path === 'webcode-project.json') {
+        try { metadata = JSON.parse(await entry.async('string')); } catch { metadata = null; }
+        continue;
+      }
+      files[path] = await entry.async('string');
+    }
+    if (!Object.keys(files).length) { await ask('В ZIP-архиве не найдено файлов проекта.'); return; }
+    const baseName = String(metadata?.name || file.name.replace(/\.zip$/i, '') || 'Импортированный проект');
+    const name = db.list.some(p => p.name === baseName) ? baseName + ' (импорт)' : baseName;
+    const first = (metadata?.open && Object.hasOwn(files, metadata.open) ? metadata.open : '') ||
+      Object.keys(files).find(path => /(^|\/)(index\.html|main\.py|script\.js)$/i.test(path)) || Object.keys(files)[0];
+    db.active = db.list.push({ name, files, folders, open: first, tabs: [first] }) - 1;
+    show();
+  } catch (error) {
+    console.error(error); await ask('Не получилось открыть ZIP: ' + error.message);
+  }
+}
+
+function saveBlob(name, blob) {
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+$('download').onclick = () => {
+  const p = project(); if (!p?.open) return;
+  saveBlob(p.open.split('/').pop(), new Blob([p.files[p.open]], { type: 'text/plain;charset=utf-8' }));
+};
+$('export').onclick = async () => {
+  const p = project(); if (!p) return;
+  if (!window.JSZip) { await ask('ZIP-модуль не загрузился. Проверь подключение к интернету и обнови страницу.'); return; }
+  const zip = new JSZip();
+  for (const folder of currentFolders(p)) zip.folder(folder);
+  for (const [path, content] of Object.entries(p.files)) zip.file(path, content);
+  zip.file('webcode-project.json', JSON.stringify({ name: p.name, open: p.open, folders: p.folders }, null, 2));
+  try {
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    saveBlob((p.name || 'project').replace(/[\\/:*?"<>|]/g, '_') + '.zip', blob);
+    $('name').textContent = 'ZIP проекта создан';
+  } catch (error) { await ask('Ошибка создания ZIP: ' + error.message); }
+};
 
 function stop() {
-  running?.abort();
-  running = null;
-  $('preview').removeAttribute('srcdoc');
-  $('output').textContent = '';
-  $('status').textContent = 'Результат';
-  $('stop').disabled = true;
+  running?.abort(); running = null;
+  $('preview').removeAttribute('srcdoc'); $('output').textContent = '';
+  $('status').textContent = 'Результат'; $('stop').disabled = true;
   $('run').disabled = !project()?.open;
-  // для HTML окно результата видно только после запуска
-  document.querySelector('.panel').hidden = isWeb();
+  if (project()) document.querySelector('.panel').hidden = isWeb();
   cm.refresh();
 }
 $('stop').onclick = () => { stop(); $('status').textContent = 'Остановлено'; };
-
-// подходящие компиляторы, лучшие первыми
 function pick(language) {
   const prefer = { Python: 'cpython-3', JavaScript: 'nodejs' }[language] || '';
-  const score = c => (c.name.startsWith(prefer) ? 0 : 2) + (c.name.includes('head') ? 1 : 0);
-  return compilers.filter(c => c.language === language && !c.name.startsWith('cpython-2'))
-    .sort((a, b) => score(a) - score(b)).slice(0, 3).map(c => c.name);
+  const score = compiler => (compiler.name.startsWith(prefer) ? 0 : 2) + (compiler.name.includes('head') ? 1 : 0);
+  return compilers.filter(compiler => compiler.language === language && !compiler.name.startsWith('cpython-2'))
+    .sort((a, b) => score(a) - score(b)).slice(0, 3).map(compiler => compiler.name);
 }
-
 $('run').onclick = async () => {
   stop();
   if (isWeb()) {
-    document.querySelector('.panel').hidden = false;
-    preview();
-    cm.refresh();
-    $('run').disabled = true;
-    $('stop').disabled = false;
-    $('status').textContent = 'Запущено';
-    return;
+    document.querySelector('.panel').hidden = false; $('preview').hidden = false;
+    preview(); cm.refresh(); $('run').disabled = true; $('stop').disabled = false; $('status').textContent = 'Запущено'; return;
   }
-  const p = project(), name = p.open, language = types[ext(name)]?.[0];
-  if (!language) return $('output').textContent = 'Этот тип файла пока не запускается: .' + ext(name);
-  const clean = text => language === 'Java'
-    ? text.replace(/\bpublic\s+(?=((final|abstract)\s+)?(class|interface|enum|record)\b)/g, '') : text;
-  const control = running = new AbortController();
-  const signal = control.signal;
-  $('run').disabled = true;
-  $('stop').disabled = false;
-  $('status').textContent = 'Выполняется…';
+  const p = project(); if (!p?.open) return;
+  const name = p.open, language = types[ext(name)]?.[0];
+  if (!language) { $('output').textContent = 'Этот тип файла пока не запускается: .' + ext(name); return; }
+  const clean = text => language === 'Java' ? text.replace(/\bpublic\s+(?=((final|abstract)\s+)?(class|interface|enum|record)\b)/g, '') : text;
+  const control = running = new AbortController(); const signal = control.signal;
+  $('run').disabled = true; $('stop').disabled = false; $('status').textContent = 'Выполняется…';
   try {
-    compilers ||= await (await fetch('https://wandbox.org/api/list.json', { signal })).json();
-    const list = pick(language);
-    if (!list.length) throw new Error('на сервере сейчас нет языка ' + language);
-    let res;
-    for (const compiler of list) {
-      res = await fetch('https://wandbox.org/api/compile.json', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-        body: JSON.stringify({
-          compiler, code: clean(p.files[name]), stdin: $('stdin').value,
-          codes: Object.entries(p.files).filter(([f]) => f !== name).map(([file, code]) => ({ file, code: clean(code) }))
-        })
-      });
-      if (res.ok) break; // если сервер отказал, пробуем другую версию
+    if (!compilers) {
+      const compilerResponse = await fetch('https://wandbox.org/api/list.json', { signal });
+      if (!compilerResponse.ok) throw new Error('Не удалось получить список компиляторов: ' + compilerResponse.status);
+      compilers = await compilerResponse.json();
     }
-    if (!res.ok) throw new Error('сервер ответил ' + res.status);
-    const d = await res.json();
+    const list = pick(language); if (!list.length) throw new Error('на сервере сейчас нет языка ' + language);
+    let response;
+    for (const compiler of list) {
+      response = await fetch('https://wandbox.org/api/compile.json', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+        body: JSON.stringify({ compiler, code: clean(p.files[name]), stdin: $('stdin').value,
+          codes: Object.entries(p.files).filter(([file]) => file !== name).map(([file, code]) => ({ file, code: clean(code) })) })
+      });
+      if (response.ok) break;
+    }
+    if (!response?.ok) throw new Error('сервер ответил ' + (response?.status || 'без ответа'));
+    const result = await response.json(); if (signal.aborted) return;
+    $('output').textContent = [result.compiler_error, result.program_output, result.program_error, result.signal].filter(Boolean).join('\n') || 'Программа ничего не вывела.';
+    $('status').textContent = result.status === '0' ? 'Готово' : 'Ошибка в программе';
+  } catch (error) {
     if (signal.aborted) return;
-    $('output').textContent = [d.compiler_error, d.program_output, d.program_error, d.signal].filter(Boolean).join('\n') || 'Программа ничего не вывела.';
-    $('status').textContent = d.status === '0' ? 'Готово' : 'Ошибка в программе';
-  } catch (e) {
-    if (signal.aborted) return;
-    $('output').textContent = 'Не получилось запустить: ' + e.message;
-    $('status').textContent = 'Ошибка';
+    $('output').textContent = 'Не получилось запустить: ' + error.message; $('status').textContent = 'Ошибка';
   }
-  running = null;
-  $('run').disabled = false;
-  $('stop').disabled = true;
+  running = null; $('run').disabled = false; $('stop').disabled = true;
 };
-
-document.onkeydown = e => {
-  if (!(e.ctrlKey || e.metaKey)) return;
-  if (e.key === 'Enter' && !$('run').disabled) $('run').click();
-  if (e.code === 'KeyS') { e.preventDefault(); $('download').click(); }
+document.onkeydown = event => {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  if (event.key === 'Enter' && !$('run').disabled) $('run').click();
+  if (event.code === 'KeyS') { event.preventDefault(); $('download').click(); }
 };
 
 show();
-// язык, выбранный на главной странице
-const names = { html: 'index.html', python: 'main.py', java: 'Main.java', js: 'script.js', cpp: 'main.cpp', c: 'main.c', go: 'main.go', rust: 'main.rs', php: 'main.php', ruby: 'main.rb' };
-const wanted = names[new URLSearchParams(location.search).get('lang')];
+const languageFiles = { html: 'index.html', python: 'main.py', java: 'Main.java', js: 'script.js', cpp: 'main.cpp', c: 'main.c', go: 'main.go', rust: 'main.rs', php: 'main.php', ruby: 'main.rb' };
+const wanted = languageFiles[new URLSearchParams(location.search).get('lang')];
 if (wanted) {
-  ensureProject().files[wanted] ??= '';
-  project().open = wanted;
-  show();
-  history.replaceState(null, '', location.pathname);
+  const p = ensureProject(); p.files[wanted] ??= ''; p.open = wanted; if (!p.tabs.includes(wanted)) p.tabs.push(wanted);
+  show(); history.replaceState(null, '', location.pathname);
 }
 </script>
 </body>
