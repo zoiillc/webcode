@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebCode — редактор кода</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: #1e1e1e; color: #ccc; font: 13px/1.5 "Segoe UI", sans-serif; }
+button, select, input { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:hover { background: #ffffff18; }
+button:disabled { opacity: .4; cursor: default; }
+#app { display: flex; flex-direction: column; height: 100%; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; background: #323233; }
+header a { color: #fff; text-decoration: none; margin-right: 8px; }
+header button, header select { padding: 4px 8px; border-radius: 4px; }
+select { background: #3c3c3c; }
+#run { margin-left: auto; color: #89d185; font-weight: bold; }
+.work { flex: 1; min-height: 0; display: flex; }
+aside { flex: 0 0 230px; display: flex; flex-direction: column; background: #252526; overflow: auto; }
+.title { display: flex; align-items: center; padding: 6px 8px 6px 16px; }
+.title b { margin-right: auto; }
+aside button { padding: 3px 7px; border-radius: 4px; }
+ul { list-style: none; margin: 0; padding: 0; flex: 1; }
+li { display: flex; }
+li:hover { background: #2a2d2e; }
+li button:first-child { flex: 1; min-width: 0; text-align: left; padding-left: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li:has(.on) { background: #37373d; color: #fff; }
+.bottom { padding: 8px; display: grid; gap: 4px; }
+.center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.center.web { flex-direction: row; }
+.code, .panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.code { flex: 2; }
+.panel { flex: 1; border-top: 1px solid #454545; }
+.web .code { flex: 1; }
+.web .panel { border: 0; border-left: 1px solid #454545; }
+#tabs { display: flex; overflow-x: auto; background: #252526; min-height: 34px; }
+#tabs button { padding: 6px 14px; background: #2d2d2d; border-right: 1px solid #252526; white-space: nowrap; }
+#tabs button.on { background: #1e1e1e; color: #fff; box-shadow: inset 0 1px #007acc; }
+#editor { flex: 1; min-height: 0; }
+.CodeMirror { height: 100%; font: 14px/20px Consolas, monospace; }
+.CodeMirror, .CodeMirror-gutters { background: #1e1e1e !important; }
+#status { padding: 6px 12px; }
+#stdin { height: 48px; resize: none; background: #252526; color: inherit; border: 0; padding: 6px 12px; }
+iframe { flex: 1; border: 0; background: #fff; }
+pre { flex: 1; margin: 0; padding: 8px 12px; overflow: auto; white-space: pre-wrap; font-family: Consolas, monospace; }
+footer { background: #007acc; color: #fff; padding: 2px 10px; }
+dialog { background: #252526; color: #ccc; border: 1px solid #454545; border-radius: 6px; }
+dialog input { background: #3c3c3c; padding: 5px 8px; cursor: text; }
+dialog button { padding: 5px 10px; }
+@media (max-width: 700px) {
+  #app { height: auto; }
+  .work, .center.web { flex-direction: column; }
+  aside { flex: none; }
+  .code, .panel { flex: none; height: 60vh; }
+  .web .code { flex: none; }
+}
+</style>
+<style>dialog input, dialog select { display: block; width: 260px; margin-bottom: 10px; background: #3c3c3c; padding: 5px 8px; }</style>
+<style>
+#run:disabled { color: #777; opacity: 1; }
+#stop:not(:disabled) { background: #c72e2e; color: #fff; font-weight: bold; }
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.css">
+<style>
+.cm-s-material-darker span.cm-keyword { color: #569cd6; }
+.cm-s-material-darker span.cm-string { color: #ce9178; }
+.cm-s-material-darker span.cm-string-2 { color: #ce9178; }
+.cm-s-material-darker span.cm-number { color: #b5cea8; }
+.cm-s-material-darker span.cm-comment { color: #6a9955; }
+.cm-s-material-darker span.cm-def { color: #dcdcaa; }
+.cm-s-material-darker span.cm-variable { color: #9cdcfe; }
+.cm-s-material-darker span.cm-variable-2 { color: #9cdcfe; }
+.cm-s-material-darker span.cm-variable-3 { color: #4ec9b0; }
+.cm-s-material-darker span.cm-type { color: #4ec9b0; }
+.cm-s-material-darker span.cm-builtin { color: #dcdcaa; }
+.cm-s-material-darker span.cm-atom { color: #569cd6; }
+.cm-s-material-darker span.cm-tag { color: #569cd6; }
+.cm-s-material-darker span.cm-attribute { color: #9cdcfe; }
+.cm-s-material-darker span.cm-property { color: #9cdcfe; }
+.cm-s-material-darker span.cm-operator { color: #d4d4d4; }
+.cm-s-material-darker span.cm-meta { color: #c586c0; }
+.cm-s-material-darker span.cm-qualifier { color: #d7ba7d; }
+.CodeMirror-matchingbracket { outline: 1px solid #888; }
+.CodeMirror-hints { z-index: 30; background: #252526; border-color: #454545; font-family: Consolas, monospace; }
+.CodeMirror-hint { color: #d4d4d4; padding: 2px 10px; }
+li.CodeMirror-hint-active { background: #04395e; color: #fff; }
+.CodeMirror-hints li { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a href="index.html">WebCode</a>
+    <select id="projects" aria-label="Проект"></select>
+    <button id="newProject">Новый проект</button>
+    <button id="delProject">Удалить проект</button>
+    <button id="run" title="Ctrl+Enter">▶ Запустить</button>
+    <button id="stop" disabled>■ Остановить</button>
+  </header>
+  <div class="work">
+    <aside>
+      <div class="title"><b>Проводник</b>
+        <button id="newFile" title="Создать файл">+ Файл</button>
+        <button id="upload" title="Загрузить с ПК">⤒ Загрузить</button>
+      </div>
+      <ul id="files"></ul>
+      <div class="bottom">
+        <button id="download">Сохранить файл на ПК</button>
+        <button id="export">Сохранить проект на ПК</button>
+      </div>
+      <input type="file" id="picker" multiple hidden>
+    </aside>
+    <div class="center">
+      <div class="code">
+        <div id="tabs"></div>
+        <div id="editor"></div>
+      </div>
+      <div class="panel">
+        <div id="status" role="status">Результат</div>
+        <iframe id="preview" sandbox="allow-scripts allow-modals" title="Предпросмотр"></iframe>
+        <pre id="output"></pre>
+        <textarea id="stdin" placeholder="Входные данные для программы"></textarea>
+      </div>
+    </div>
+  </div>
+  <footer id="name"></footer>
+</div>
+
+<dialog id="ask">
+  <p id="askTitle"></p>
+  <input id="askInput" autocomplete="off" aria-label="Название">
+  <select id="askLang" aria-label="Язык"></select>
+  <button id="askOk">Готово</button>
+  <button id="askNo">Отмена</button>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/mode/simple.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/go/go.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/rust/rust.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/php/php.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/ruby/ruby.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/hint/show-hint.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const ext = n => n.split('.').pop().toLowerCase();
+// расширение: [язык на wandbox, подсветка]
+const types = { html: [null, 'htmlmixed'], css: [null, 'css'], js: ['JavaScript', 'javascript'], py: ['Python', 'python'],
+  java: ['Java', 'text/x-java'], c: ['C', 'text/x-csrc'], cpp: ['C++', 'text/x-c++src'], go: ['Go', 'go'], rs: ['Rust', 'rust'], php: ['PHP', 'application/x-httpd-php'], rb: ['Ruby', 'ruby'] };
+
+let db, canSave = true, compilers;
+try { db = JSON.parse(localStorage.getItem('webcode:projects')); } catch { canSave = false; }
+db ||= { active: 0, list: [] };
+const project = () => db.list[db.active];
+function ensureProject() {
+  if (!project()) db.active = db.list.push({ name: 'Мой проект', open: '', files: {} }) - 1;
+  return project();
+}
+
+const cm = CodeMirror($('editor'), { lineNumbers: true, indentUnit: 4, theme: 'material-darker',
+  matchBrackets: true, autoCloseBrackets: true, extraKeys: { 'Ctrl-Space': () => suggest() } });
+
+// ---------- подсказки ----------
+const words = {
+  html: 'div span button input label form table script style link meta head body title section header footer nav main class href src type value placeholder onclick',
+  css: 'color background margin padding border display flex grid width height font-size font-family text-align position absolute relative center none block',
+  js: 'function return const let for while if else class new console log document getElementById querySelector addEventListener innerHTML textContent',
+  py: 'def return import from class if elif else for while in range print input len str int float list dict True False None and or not try except with lambda',
+  java: 'public class static void main String int double boolean if else for while return new System out println import Scanner',
+  c: 'include stdio int char float double void if else for while return printf scanf struct sizeof',
+  cpp: 'include iostream using namespace std int string vector void if else for while return cout cin endl class public private',
+  go: 'package import func main fmt Println Printf var const if else for range return struct string int',
+  rs: 'fn main let mut println struct enum impl match if else for while loop return String Vec',
+  php: 'echo function return if else foreach while class array strlen count',
+  rb: 'def end puts gets if else elsif while each class require return'
+};
+function suggest() {
+  const name = project()?.open;
+  if (!name) return;
+  cm.showHint({ completeSingle: false, hint: () => {
+    const cur = cm.getCursor();
+    const start = cm.getLine(cur.line).slice(0, cur.ch).match(/[\p{L}\p{N}_-]*$/u)[0];
+    const all = new Set([...(words[ext(name)] || '').split(' '), ...(cm.getValue().match(/[\p{L}_][\p{L}\p{N}_-]{2,}/gu) || [])]);
+    const list = [...all].filter(w => w && w !== start && w.toLowerCase().startsWith(start.toLowerCase())).slice(0, 12);
+    return { list, from: CodeMirror.Pos(cur.line, cur.ch - start.length), to: cur };
+  } });
+}
+cm.on('inputRead', (_, change) => {
+  if (!cm.state.completionActive && /[\p{L}_]$/u.test(change.text[0])) suggest();
+});
+
+function persist() {
+  try {
+    if (!canSave) throw 0;
+    localStorage.setItem('webcode:projects', JSON.stringify(db));
+    $('name').textContent = (project()?.open || 'Нет файлов') + ' — сохранено';
+  } catch { $('name').textContent = (project()?.open || 'Нет файлов') + ' — не сохраняется, скачайте проект'; }
+}
+
+const isWeb = () => {
+  const e = ext(project()?.open || '');
+  return e === 'html' || e === 'css' || (e === 'js' && Object.keys(project().files).some(f => ext(f) === 'html'));
+};
+
+function preview() {
+  const files = project().files;
+  const page = ext(project().open) === 'html' ? project().open : Object.keys(files).find(f => ext(f) === 'html');
+  const get = (tag, path, wrap) => Object.hasOwn(files, path) ? wrap(files[path]) : tag;
+  $('preview').srcdoc = (files[page] ?? 'Создайте файл index.html')
+    .replace(/<link[^>]*href="([^"]+)"[^>]*>/g, (t, p) => get(t, p, x => '<style>' + x + '</style>'))
+    .replace(/<script[^>]*src="([^"]+)"[^>]*><\/script>/g, (t, p) => get(t, p, x => '<script>' + x + '<\/script>'));
+}
+
+let switching;
+function show() {
+  const p = project() || { files: {} };
+  if (!Object.hasOwn(p.files, p.open)) p.open = Object.keys(p.files)[0];
+  $('projects').replaceChildren(...db.list.map((x, i) => new Option(x.name, i)));
+  if (!db.list.length) $('projects').add(new Option('Нет проектов'));
+  else $('projects').value = db.active;
+  $('files').replaceChildren(...Object.keys(p.files).sort().map(name => {
+    const li = document.createElement('li');
+    const add = (text, title, action) => {
+      const b = li.appendChild(document.createElement('button'));
+      b.textContent = text; b.title = title; b.onclick = action;
+      return b;
+    };
+    add(name, name, () => { p.open = name; show(); }).className = name === p.open ? 'on' : '';
+    add('✎', 'Переименовать', async () => {
+      const next = await askFile('Новое имя', name);
+      if (!next) return;
+      p.files[next] = p.files[name];
+      delete p.files[name];
+      p.open = next;
+      show();
+    });
+    add('✕', 'Удалить', async () => {
+      if (!await ask('Удалить ' + name + '?')) return;
+      delete p.files[name];
+      show();
+    });
+    return li;
+  }));
+  p.tabs = (p.tabs || []).filter(f => Object.hasOwn(p.files, f));
+  if (p.open && !p.tabs.includes(p.open)) p.tabs.push(p.open);
+  $('tabs').replaceChildren(...p.tabs.flatMap(f => {
+    const tab = document.createElement('button'), close = document.createElement('button');
+    tab.textContent = f;
+    tab.onclick = () => { p.open = f; show(); };
+    close.textContent = '×';
+    close.title = 'Закрыть ' + f;
+    close.onclick = () => {
+      if (p.tabs.length === 1) return;
+      p.tabs = p.tabs.filter(x => x !== f);
+      if (p.open === f) p.open = p.tabs[0];
+      show();
+    };
+    if (f === p.open) tab.className = close.className = 'on';
+    return [tab, close];
+  }));
+  document.querySelector('.center').classList.toggle('web', isWeb());
+  switching = true;
+  cm.setOption('mode', types[ext(p.open || '')]?.[1] ?? null);
+  cm.setValue(p.files[p.open] ?? '');
+  cm.setOption('readOnly', p.open ? false : 'nocursor');
+  cm.clearHistory();
+  switching = false;
+  $('preview').hidden = !isWeb();
+  $('output').hidden = $('stdin').hidden = isWeb();
+  $('output').textContent = '';
+  $('status').textContent = 'Результат';
+  stop();
+  $('run').disabled = $('download').disabled = !p.open;
+  $('export').disabled = $('delProject').disabled = !project();
+  if (!p.open) $('output').textContent = 'Пока пусто. Нажмите «+ Файл» или «Новый проект».';
+  persist();
+}
+cm.on('change', () => {
+  if (switching) return;
+  project().files[project().open] = cm.getValue();
+  persist();
+});
+
+const hello = {
+  'HTML': ['index.html', '<h1>Привет, мир!</h1>\n'],
+  'Python': ['main.py', 'print("Привет, мир!")\n'],
+  'Java': ['Main.java', 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Привет, мир!");\n    }\n}\n'],
+  'JavaScript': ['script.js', 'console.log("Привет, мир!");\n'],
+  'C': ['main.c', '#include <stdio.h>\n\nint main(void) {\n    printf("Привет, мир!\\n");\n}\n'],
+  'C++': ['main.cpp', '#include <iostream>\n\nint main() {\n    std::cout << "Привет, мир!" << std::endl;\n}\n'],
+  'Go': ['main.go', 'package main\n\nimport "fmt"\n\nfunc main() {\n    fmt.Println("Привет, мир!")\n}\n'],
+  'Rust': ['main.rs', 'fn main() {\n    println!("Привет, мир!");\n}\n'],
+  'PHP': ['main.php', '<?php\necho "Привет, мир!";\n'],
+  'Ruby': ['main.rb', 'puts "Привет, мир!"\n']
+};
+for (const lang in hello) $('askLang').add(new Option(lang));
+
+function ask(title, { input = false, value = '', lang = false } = {}) {
+  $('askTitle').textContent = title;
+  $('askInput').hidden = !input;
+  $('askInput').value = value;
+  $('askLang').hidden = !lang;
+  $('ask').returnValue = '';
+  $('ask').showModal();
+  return new Promise(done => {
+    $('ask').onclose = () => done($('ask').returnValue === 'ok' ? (input ? $('askInput').value.trim() : true) : '');
+  });
+}
+$('askOk').onclick = () => $('ask').close('ok');
+$('askNo').onclick = () => $('ask').close();
+$('askInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('ask').close('ok'); } };
+async function askFile(title, value) {
+  const name = await ask(title, { input: true, value });
+  if (!name || name === value) return '';
+  if (Object.hasOwn(project()?.files || {}, name) || name === '__proto__') { await ask('Такое имя занято.'); return ''; }
+  return name;
+}
+
+$('newFile').onclick = async () => {
+  const name = await askFile('Имя файла, например main.py или Main.java');
+  if (!name) return;
+  ensureProject().files[name] = '';
+  project().open = name;
+  show();
+  cm.focus();
+};
+$('newProject').onclick = async () => {
+  const name = await ask('Название и язык проекта', { input: true, lang: true });
+  if (!name) return;
+  const [file, text] = hello[$('askLang').value];
+  db.active = db.list.push({ name, open: file, files: { [file]: text } }) - 1;
+  show();
+};
+$('delProject').onclick = async () => {
+  if (!await ask('Удалить проект «' + project().name + '»?')) return;
+  db.list.splice(db.active, 1);
+  db.active = 0;
+  show();
+};
+$('projects').onchange = () => { db.active = +$('projects').value; show(); };
+
+$('upload').onclick = () => $('picker').click();
+$('picker').onchange = async () => {
+  for (const file of $('picker').files) {
+    const text = await file.text();
+    if (file.name.endsWith('.webcode.json')) {
+      try {
+        const { name, files } = JSON.parse(text);
+        const open = Object.keys(files)[0];
+        if (!open || Object.values(files).some(v => typeof v !== 'string')) throw 0;
+        db.active = db.list.push({ name: String(name), files, open }) - 1;
+      } catch { await ask('Не получилось открыть проект.'); }
+      continue;
+    }
+    if (Object.hasOwn(ensureProject().files, file.name) && !await ask('Заменить ' + file.name + '?')) continue;
+    project().files[file.name] = text;
+    project().open = file.name;
+  }
+  $('picker').value = '';
+  show();
+};
+
+function save(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text]));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$('download').onclick = () => save(project().open, cm.getValue());
+$('export').onclick = () => save(project().name + '.webcode.json', JSON.stringify(project()));
+
+let running = null;
+
+function stop() {
+  running?.abort();
+  running = null;
+  $('preview').removeAttribute('srcdoc');
+  $('output').textContent = '';
+  $('status').textContent = 'Результат';
+  $('stop').disabled = true;
+  $('run').disabled = !project()?.open;
+  // для HTML окно результата видно только после запуска
+  document.querySelector('.panel').hidden = isWeb();
+  cm.refresh();
+}
+$('stop').onclick = () => { stop(); $('status').textContent = 'Остановлено'; };
+
+// подходящие компиляторы, лучшие первыми
+function pick(language) {
+  const prefer = { Python: 'cpython-3', JavaScript: 'nodejs' }[language] || '';
+  const score = c => (c.name.startsWith(prefer) ? 0 : 2) + (c.name.includes('head') ? 1 : 0);
+  return compilers.filter(c => c.language === language && !c.name.startsWith('cpython-2'))
+    .sort((a, b) => score(a) - score(b)).slice(0, 3).map(c => c.name);
+}
+
+$('run').onclick = async () => {
+  stop();
+  if (isWeb()) {
+    document.querySelector('.panel').hidden = false;
+    preview();
+    cm.refresh();
+    $('run').disabled = true;
+    $('stop').disabled = false;
+    $('status').textContent = 'Запущено';
+    return;
+  }
+  const p = project(), name = p.open, language = types[ext(name)]?.[0];
+  if (!language) return $('output').textContent = 'Этот тип файла пока не запускается: .' + ext(name);
+  const clean = text => language === 'Java'
+    ? text.replace(/\bpublic\s+(?=((final|abstract)\s+)?(class|interface|enum|record)\b)/g, '') : text;
+  const control = running = new AbortController();
+  const signal = control.signal;
+  $('run').disabled = true;
+  $('stop').disabled = false;
+  $('status').textContent = 'Выполняется…';
+  try {
+    compilers ||= await (await fetch('https://wandbox.org/api/list.json', { signal })).json();
+    const list = pick(language);
+    if (!list.length) throw new Error('на сервере сейчас нет языка ' + language);
+    let res;
+    for (const compiler of list) {
+      res = await fetch('https://wandbox.org/api/compile.json', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+        body: JSON.stringify({
+          compiler, code: clean(p.files[name]), stdin: $('stdin').value,
+          codes: Object.entries(p.files).filter(([f]) => f !== name).map(([file, code]) => ({ file, code: clean(code) }))
+        })
+      });
+      if (res.ok) break; // если сервер отказал, пробуем другую версию
+    }
+    if (!res.ok) throw new Error('сервер ответил ' + res.status);
+    const d = await res.json();
+    if (signal.aborted) return;
+    $('output').textContent = [d.compiler_error, d.program_output, d.program_error, d.signal].filter(Boolean).join('\n') || 'Программа ничего не вывела.';
+    $('status').textContent = d.status === '0' ? 'Готово' : 'Ошибка в программе';
+  } catch (e) {
+    if (signal.aborted) return;
+    $('output').textContent = 'Не получилось запустить: ' + e.message;
+    $('status').textContent = 'Ошибка';
+  }
+  running = null;
+  $('run').disabled = false;
+  $('stop').disabled = true;
+};
+
+document.onkeydown = e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  if (e.key === 'Enter' && !$('run').disabled) $('run').click();
+  if (e.code === 'KeyS') { e.preventDefault(); $('download').click(); }
+};
+
+show();
+// язык, выбранный на главной странице
+const names = { html: 'index.html', python: 'main.py', java: 'Main.java', js: 'script.js', cpp: 'main.cpp', c: 'main.c', go: 'main.go', rust: 'main.rs', php: 'main.php', ruby: 'main.rb' };
+const wanted = names[new URLSearchParams(location.search).get('lang')];
+if (wanted) {
+  ensureProject().files[wanted] ??= '';
+  project().open = wanted;
+  show();
+  history.replaceState(null, '', location.pathname);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebCode — редактор кода в браузере</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #1e1e1e; color: #ccc; font: 14px/1.5 "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: #323233; }
+header strong { margin-right: auto; color: #fff; }
+a { color: inherit; text-decoration: none; }
+header a, button { color: #89d185; font: inherit; font-weight: bold; background: none; border: 0; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+header a:hover, button:hover { background: #ffffff18; }
+.work { flex: 1; display: flex; min-height: 0; }
+aside { flex: 0 0 230px; background: #252526; padding: 8px 0; overflow: auto; }
+aside b { display: block; padding: 0 16px 6px; }
+aside a { display: block; padding: 3px 20px; }
+aside a:hover { background: #37373d; color: #fff; }
+main { flex: 1; min-width: 0; overflow: auto; }
+.tabs { display: flex; justify-content: space-between; background: #252526; }
+.tabs span { padding: 7px 16px; background: #1e1e1e; color: #fff; box-shadow: inset 0 1px #007acc; }
+.text { padding: 24px; }
+h1 { color: #fff; font-size: 30px; font-weight: 400; margin: 0 0 6px; }
+.demo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); border-block: 1px solid #454545; }
+textarea, iframe { width: 100%; height: 280px; border: 0; }
+textarea { padding: 12px 24px; resize: none; background: #1e1e1e; color: #ce9178; font: 14px/20px Consolas, monospace; }
+iframe { background: #252526; }
+footer { background: #007acc; color: #fff; padding: 3px 12px; font-size: 13px; }
+@media (max-width: 700px) { html, body { height: auto; } .work { flex-direction: column; } aside { flex: none; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>WebCode</strong>
+  <a href="editor.html">▶ Открыть редактор</a>
+</header>
+<div class="work">
+  <aside>
+    <b>Проводник</b>
+    <nav>
+      <a href="editor.html?lang=html" title="HTML">index.html</a>
+      <a href="editor.html?lang=python" title="Python">main.py</a>
+      <a href="editor.html?lang=java" title="Java">Main.java</a>
+      <a href="editor.html?lang=js" title="JavaScript">script.js</a>
+      <a href="editor.html?lang=cpp" title="C++">main.cpp</a>
+      <a href="editor.html?lang=c" title="C">main.c</a>
+      <a href="editor.html?lang=go" title="Go">main.go</a>
+      <a href="editor.html?lang=rust" title="Rust">main.rs</a>
+      <a href="editor.html?lang=php" title="PHP">main.php</a>
+      <a href="editor.html?lang=ruby" title="Ruby">main.rb</a>
+    </nav>
+  </aside>
+  <main>
+    <div class="tabs"><span>Добро пожаловать</span></div>
+    <div class="text">
+      <h1>Пишите и запускайте код в браузере</h1>
+      <div>Выберите файл слева или попробуйте пример ниже.</div>
+    </div>
+    <div class="tabs"><span>index.html</span><button id="go">▶ Запустить</button></div>
+    <div class="demo">
+      <textarea id="demo" spellcheck="false" aria-label="Пример HTML">&lt;h2 style="color: white; font-family: sans-serif"&gt;Привет, мир!&lt;/h2&gt;</textarea>
+      <iframe id="view" sandbox="allow-scripts" title="Результат"></iframe>
+    </div>
+  </main>
+</div>
+<footer>HTML выполняется в вашем браузере, остальные языки на сервере wandbox.org.</footer>
+<script>
+document.getElementById('go').onclick = () => {
+  document.getElementById('view').srcdoc = document.getElementById('demo').value;
+};
+</script>
+</body>
+</html>
