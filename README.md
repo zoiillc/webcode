@@ -1,3 +1,2 @@
-# webcode
-сайт если вы не хотите скачивать программы по типу vc code и так далее
-по пока недоступно ( скоро ) 
+# webcodehttps://github.com/zoiillc/webcode/tree/main
+vc code в браузере но упращённый
